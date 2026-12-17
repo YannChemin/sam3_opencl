@@ -1,0 +1,2 @@
+usr/lib/*/libsam3cl.so.*
+usr/share/sam3cl/bpe_simple_vocab_16e6.txt.gz

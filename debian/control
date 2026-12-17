@@ -1,0 +1,59 @@
+Source: sam3cl
+Section: science
+Priority: optional
+Maintainer: Yann Chemin <dr.yann.chemin@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               ocl-icd-opencl-dev | opencl-dev,
+               opencl-c-headers,
+               libgdal-dev,
+               libgeos-dev (>= 3.12),
+               libcurl4-gnutls-dev | libcurl-dev,
+               zlib1g-dev,
+               pkgconf
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: libsam3cl0
+Section: libs
+Architecture: any
+Multi-Arch: same
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: intel-opencl-icd | mesa-opencl-icd | pocl-opencl-icd | opencl-icd
+Description: Segment Anything Model 3 with OpenCL - shared library
+ libsam3cl runs Meta's Segment Anything Model 3 (SAM 3) on any OpenCL 1.2
+ device: integrated, discrete and external GPUs, and CPUs through PoCL. It
+ segments everything in an image from a grid of point prompts, or finds
+ every instance of short text prompts ("building", "swimming pool"). It
+ reads the original sam3.pt checkpoint directly; no Python is needed.
+ .
+ It reads images through GDAL, keeps their georeferencing, tiles large
+ rasters, cleans the masks into a non-overlapping segmentation, and writes
+ polygons as text, JSON, GeoJSON, CSV or any OGR vector format, plus label
+ rasters and annotated images.
+ .
+ This package contains the shared library and the CLIP tokenizer
+ vocabulary.
+
+Package: libsam3cl-dev
+Section: libdevel
+Architecture: any
+Multi-Arch: same
+Depends: libsam3cl0 (= ${binary:Version}), ${misc:Depends}
+Description: Segment Anything Model 3 with OpenCL - development files
+ libsam3cl runs Meta's Segment Anything Model 3 (SAM 3) on any OpenCL 1.2
+ device and returns masks, cleaned segments and their polygons.
+ .
+ This package contains the header and the pkg-config file.
+
+Package: sam3cl
+Section: science
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Segment Anything Model 3 with OpenCL - command-line tool
+ sam3cl segments images (any GDAL raster, georeferenced or not) with SAM 3,
+ automatically or from text prompts, and prints the result as a human
+ summary, JSON for programs and language models, GeoJSON for GIS or CSV. It
+ writes GIS vector files, label rasters and annotated images. The SAM 3
+ checkpoint (gated on Hugging Face) is not included; sam3cl downloads it
+ with the user's access token.

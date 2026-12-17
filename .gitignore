@@ -1,0 +1,24 @@
+# Build trees and packaging output.
+/build*/
+/obj-*/
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/*.substvars
+debian/libsam3cl0/
+debian/libsam3cl-dev/
+debian/sam3cl/
+debian/tmp/
+*.deb
+*.changes
+*.buildinfo
+
+# Tool caches.
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Model files: sam3.pt is 3.2 GiB and under Meta's SAM licence.
+*.pt
+*.pt.part
+/dist/

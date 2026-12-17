@@ -1,0 +1,278 @@
+.\" SPDX-License-Identifier: Unlicense
+.TH SAM3CL 1 "December 2026" "sam3cl 0.1.0" "User Commands"
+.SH NAME
+sam3cl \- segment images with Segment Anything Model 3 (SAM 3) on OpenCL devices
+.SH SYNOPSIS
+.B sam3cl
+[\fIoptions\fR]
+.IR IMAGE ...
+.br
+.B sam3cl
+.B \-t
+.I PROMPT
+[\fIoptions\fR]
+.IR IMAGE ...
+.br
+.B sam3cl \-\-list\-devices
+.SH DESCRIPTION
+.B sam3cl
+runs Meta's Segment Anything Model 3 on one or more images, on any OpenCL
+1.2 device: a GPU (Intel NEO, Mesa rusticl, ROCm), or a CPU through PoCL.
+It reads the original \fBsam3.pt\fR checkpoint directly; neither Python nor
+PyTorch is needed.
+.PP
+Without prompts, everything in the image is segmented: a grid of point
+prompts is decoded, masks with a low predicted IoU or stability are
+dropped, and duplicates are removed by box non-maximum suppression (the
+automatic mask generator of SAM). With \fB\-t\fR, SAM 3's concept detector
+finds every instance of each short English noun phrase.
+.PP
+The masks then become a cleaned, non-overlapping segmentation: where masks
+overlap one of them is kept (\fB\-\-overlap\fR), pieces smaller than
+\fB\-\-minsize\fR pixels are merged into the neighbour with the longest
+shared border, and the segment boundaries are polygonised and simplified
+as a coverage, so that neighbours keep a shared edge. \fB\-\-masks\fR writes
+the raw, overlapping masks instead.
+.PP
+An image is any raster GDAL reads (JPEG, PNG, WebP, GeoTIFF, JPEG 2000, VRT,
+\&...); \fB\-\fR reads standard input. Pixels that are nodata or transparent
+are left out of every segment.
+For a georeferenced raster, coordinates are reported in WGS84 longitude and
+latitude (or the raster CRS with \fB\-\-native\-crs\fR), and areas in square
+metres when the CRS is projected in metres; vector and raster outputs keep
+the raster CRS.
+Rasters that are not 8-bit are contrast-stretched; \fB\-\-bands\fR chooses
+the bands shown to the model.
+.PP
+SAM 3 sees every crop at 1008 x 1008 pixels. Objects should span at least
+ten or so pixels at that scale: \fB\-\-tile\fR splits a large raster into
+tiles, each seen at full model resolution.
+.SH OPTIONS
+.SS Model and device
+.TP
+.BR \-m ", " \-\-checkpoint " \fIFILE\fR"
+SAM 3 checkpoint. Default: \fB$SAM3CL_CHECKPOINT\fR, else \fBsam3.pt\fR in
+the weights folder.
+.TP
+.BR \-w ", " \-\-weights\-dir " \fIDIR\fR"
+Weights folder. Default: \fB~/models/sam/sam3/\fR, or
+\fB$SAM_MODELS_DIR/sam3/\fR when that variable is set. A missing \fBsam3.pt\fR is downloaded there from
+Hugging Face. The model is gated: request access on
+https://huggingface.co/facebook/sam3, then provide the account's access
+token as \fB$HF_TOKEN\fR or by \fBhf auth login\fR.
+.TP
+.BR \-n ", " \-\-offline
+Never download the checkpoint.
+.TP
+.BR \-d ", " \-\-device " \fISPEC\fR"
+OpenCL device: \fIP\fR:\fID\fR platform and device indices, or a
+case-insensitive substring of the platform or device name (\fBIntel\fR,
+\fBpocl\fR, \fBrusticl\fR, \fBRadeon\fR). Default: \fB$SAM3CL_DEVICE\fR, else
+the first GPU that builds the kernels, else the first device.
+.TP
+.BR \-p ", " \-\-profile " \fBauto\fR|\fBcpu\fR|\fBigpu\fR|\fBdgpu\fR|\fBegpu\fR"
+Device profile, which selects the matrix-product kernels and the buffer
+strategy:
+\fBcpu\fR kernels without local memory, streaming rows with vector loads,
+and buffers in host memory, mapped instead of copied;
+\fBigpu\fR mapped transfers for GPUs sharing host memory (the driver places
+the buffers);
+\fBdgpu\fR buffers in device memory on internal PCIe;
+\fBegpu\fR large transfers through a pinned staging buffer, for a slow link
+(Thunderbolt, USB4).
+\fBauto\fR (default) detects it from the device type, unified memory and
+whether the PCI device is removable, and reports the choice and the reason
+with \fB\-v\fR. Every profile gives the same result; only the speed
+differs.
+.TP
+.BR \-\-precision " \fBfp32\fR|\fBfp16\fR"
+Storage of the weight matrices of the linear layers. \fBfp16\fR halves
+their memory and the bytes the matrix products read (read with
+\fBvload_half\fR, so no fp16 extension is needed; arithmetic stays in
+single precision). It changes the masks slightly: compare with \fBfp32\fR
+(the default) on a sample first.
+.TP
+.BR \-\-batch " \fIN\fR"
+Point prompts decoded at once (default 32). Lower it if the work buffers
+do not fit the device.
+.TP
+.B \-\-list\-devices
+List the OpenCL devices with their detected profiles, then exit.
+.SS Text prompts
+.TP
+.BR \-t ", " \-\-prompt " \fITEXT\fR"
+Find the instances of this short noun phrase. Repeat the option or
+separate phrases with commas (\fB"building,swimming pool"\fR). Prompts must
+be plain ASCII.
+.TP
+.BR \-\-threshold " \fIX\fR"
+Minimum detection score (default 0.5).
+.SS Automatic segmentation
+.TP
+.BR \-\-points " \fIN\fR"
+Point prompts per crop side, N x N in all (default 32).
+.TP
+.BR \-\-iou " \fIX\fR"
+Minimum predicted mask IoU (default 0.8).
+.TP
+.BR \-\-stability " \fIX\fR"
+Minimum stability score, the IoU of the mask thresholded at plus and minus
+the offset (default 0.95).
+.TP
+.BR \-\-stability\-offset " \fIX\fR"
+Logit offset of the stability score (default 1).
+.TP
+.BR \-\-nms " \fIX\fR"
+Box IoU above which a lower-scoring mask is a duplicate (default 0.7).
+.TP
+.BR \-\-crop\-layers " \fIN\fR"
+Zoomed-in crop layers: layer \fIk\fR adds 4^\fIk\fR overlapping crops
+(default 0).
+.TP
+.BR \-\-crop\-downscale " \fIN\fR"
+Divide the points per side by \fIN\fR^\fIk\fR in crop layer \fIk\fR
+(default 1).
+.SS Tiling and cleaning
+.TP
+.BR \-\-tile " \fIN\fR"
+Split images larger than \fIN\fR pixels into \fIN\fR x \fIN\fR tiles.
+Default: segment the whole image at once.
+.TP
+.BR \-\-tile\-overlap " \fIN\fR"
+Overlap of neighbouring tiles in pixels (default 256).
+.TP
+.BR \-\-minsize " \fIN\fR"
+Holes, islands and pieces smaller than \fIN\fR pixels are removed or merged
+into a neighbour (default 100; 0 keeps everything).
+.TP
+.BR \-\-maxsize " \fIN\fR"
+Masks larger than \fIN\fR pixels are left out of the segmentation, e.g. a
+background mask (default: no limit).
+.TP
+.BR \-\-overlap " \fBsmall\fR|\fBlarge\fR|\fBscore\fR"
+Which mask keeps a pixel covered by several: the smallest (default, which
+keeps parts inside wholes), the largest, or the best scoring.
+.TP
+.BR \-\-simplify " \fIX\fR"
+Tolerance of the boundary simplification in pixels (default 1; 0 keeps the
+pixel staircase).
+.SS Output
+.TP
+.BR \-f ", " \-\-format " \fBtext\fR|\fBjson\fR|\fBgeojson\fR|\fBcsv\fR"
+Format of the result on standard output or \fB\-o\fR (default text: a human
+summary listing the 40 largest objects).
+.TP
+.BR \-o ", " \-\-output " \fIPATH\fR"
+Output file. With an existing directory, or a path ending in \fB/\fR, one
+file per image is written there (\fIIMAGE\fR\fB.json\fR, ...).
+.TP
+.BR \-g ", " \-\-vector " \fIPATH\fR"
+GIS vector file, the format given by the extension (\fB.gpkg\fR, \fB.shp\fR,
+\fB.fgb\fR, \fB.geojson\fR, \fB.sqlite\fR, \fB.kml\fR, ...), in the raster
+CRS (pixel coordinates without georeferencing). Fields: \fBid\fR,
+\fBmask\fR, \fBprompt\fR, \fBscore\fR, \fBstability\fR, \fBpixels\fR,
+\fBarea\fR. With several images, \fIPATH\fR is a directory and receives
+\fIIMAGE\fR\fB.gpkg\fR.
+.TP
+.BR \-r ", " \-\-raster " \fIPATH\fR"
+Segment label raster: \fB.tif\fR (UInt32, georeferenced) or \fB.png\fR
+(UInt16); 0 is nodata, other values are the segment ids. With several
+images, a directory receiving \fIIMAGE\fR\fB_segments.tif\fR.
+.TP
+.BR \-a ", " \-\-annotate " \fIPATH\fR"
+The image with the segments (or masks) filled in colour and outlined, and
+text-prompt instances labelled. With several images, a directory receiving
+\fIIMAGE\fR\fB_sam3.jpg\fR.
+.TP
+.B \-\-masks
+Write the masks (overlapping, one per object found) instead of the cleaned
+segments.
+.TP
+.B \-\-native\-crs
+JSON and GeoJSON coordinates in the raster CRS instead of WGS84.
+.TP
+.B \-\-pixel\-coords
+JSON: also give each polygon in pixel coordinates.
+.TP
+.BR \-\-decimals " \fIN\fR"
+Decimals of pixel coordinates (default 1).
+.SS Input
+.TP
+.BR \-\-bands " \fIR\fR,\fIG\fR,\fIB\fR"
+The bands shown as red, green and blue (1-based); a single band is shown as
+grey.
+.TP
+.BR \-\-stretch " \fILO\fR,\fIHI\fR"
+Percentile stretch, also applied to 8-bit data (default 2,98 for data that
+is not 8-bit).
+.SS Messages
+.TP
+.BR \-v ", " \-\-verbose
+More messages: \fB\-v\fR the device and profile, \fB\-vv\fR the steps,
+\fB\-vvv\fR also the kernel timing table.
+.TP
+.BR \-q ", " \-\-quiet
+No messages and no progress.
+.TP
+.BR \-V ", " \-\-version
+Print the version.
+.TP
+.BR \-h ", " \-\-help
+Print the options.
+.SH ENVIRONMENT
+.TP
+.B SAM3CL_CHECKPOINT
+Default checkpoint.
+.TP
+.BR SAM_MODELS_DIR
+Replaces \fB~/models/sam\fR as the parent of the default weights folder
+(\fB$SAM_MODELS_DIR/sam3/\fR).
+.TP
+.BR HF_TOKEN ", " HF_HOME
+Hugging Face access token, else the one saved in
+\fB$HF_HOME/token\fR or \fB~/.cache/huggingface/token\fR.
+.TP
+.B SAM3CL_DOWNLOAD_URL
+Replaces the download location
+(\fBhttps://huggingface.co/facebook/sam3/resolve/main\fR), for a local
+mirror.
+.TP
+.B SAM3CL_DEVICE
+Default device.
+.TP
+.B SAM3CL_PROFILE=1
+Per-kernel timing (also with \fB\-vvv\fR): event time, wall time and calls,
+and for the matrix products the achieved GFLOP/s, GB/s and arithmetic
+intensity. Event times are wrong on some drivers (rusticl on Intel iris);
+the wall time is measured with \fBclFinish\fR.
+.TP
+.B SAM3CL_DUMP
+A directory receiving debug dumps (crops, encoder inputs, embeddings,
+masks), compared with the PyTorch reference by the scripts in the source
+tree's \fBtools\fR folder.
+.TP
+.B SAM3CL_BPE
+Tokenizer vocabulary, instead of the installed
+\fBbpe_simple_vocab_16e6.txt.gz\fR.
+.TP
+.B METAMONITOR_SPOOL
+Progress is written to a MetaMonitor slot (one JSON file per run) in this
+directory (default \fB$XDG_RUNTIME_DIR/metamonitor/slots\fR) if it exists.
+.SH EXIT STATUS
+0 on success, 1 if the model, an image or an output failed, 2 on a usage
+error.
+.SH EXAMPLES
+.nf
+sam3cl photo.jpg
+sam3cl \-a overlay.jpg \-\-maxsize 500000 photo.jpg
+sam3cl \-t "person,bus" \-f json street.jpg
+sam3cl \-t "building,swimming pool" \-\-tile 1024 \-g found.gpkg ortho.tif
+sam3cl \-f geojson \-\-bands 4,3,2 \-r segments.tif scene.tif > segments.geojson
+sam3cl \-d pocl \-o out/ \-f json *.jpg
+.fi
+.SH SEE ALSO
+.BR clinfo (1),
+.BR gdalinfo (1),
+.BR ogrinfo (1)
+.PP
+SAM 3: https://github.com/facebookresearch/sam3
