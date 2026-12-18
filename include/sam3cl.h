@@ -47,11 +47,16 @@ extern "C" {
 #endif
 
 #define SAM3CL_VERSION_MAJOR 0
-#define SAM3CL_VERSION_MINOR 1
+#define SAM3CL_VERSION_MINOR 2
 #define SAM3CL_VERSION_PATCH 0
-#define SAM3CL_VERSION "0.1.0"
+#define SAM3CL_VERSION "0.2.0"
+/* Binary interface version: equal to the library SOVERSION, bumped with it
+ * on any incompatible change. Bindings (the Python module) compare it with
+ * sam3cl_abi_version() at load time. */
+#define SAM3CL_ABI_VERSION 0
 
 const char *sam3cl_version(void);
+int sam3cl_abi_version(void);
 
 /* ------------------------------------------------------------------------
  * Device context. */

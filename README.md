@@ -124,6 +124,34 @@ log callback can be set in `sam3cl_ctx_options`; nothing is printed unless
 `verbose` is set. After a failed `sam3cl_predict` or `sam3cl_model_load`,
 free the model: its device state may be incomplete.
 
+In CMake, use `find_package(sam3cl)` and the target `sam3cl::sam3cl`.
+`sam3cl_abi_version()` returns the binary interface version
+(`SAM3CL_ABI_VERSION`, equal to the SOVERSION). `man 3 libsam3cl` has a
+complete example.
+
+## Python
+
+The `sam3cl` module (package `python3-sam3cl`, sources in `python/`) calls
+the library through ctypes; it needs numpy, not PyTorch:
+
+```python
+import sam3cl
+
+with sam3cl.Context(profile="auto", precision="fp16") as ctx:
+    model = sam3cl.Model(ctx, prompts=["building", "swimming pool"])  # sam3.pt from ~/models/sam/sam3
+    res = model.predict("scene.tif", tile_size=1008)
+    for seg in res.segments:
+        print(seg["id"], seg["prompt"], seg["pixels"])
+    res.write_vector("segments.gpkg")
+```
+
+Without prompts the model segments everything. `predict()` takes a raster
+path or a uint8 numpy array and any `sam3cl_params` field as a keyword; the
+result carries `masks`, `segments` and `labels` (numpy), and writes text,
+JSON, GeoJSON, CSV, vector files, label rasters and annotated images.
+`Context(progress=..., log=...)` takes Python callables. The module never
+downloads the checkpoint unless `find_checkpoint(download=True)` is called.
+
 ## Devices and profiles
 
 The device is chosen with `-d` (`P:D` indices or a name substring: `Intel`,
@@ -196,7 +224,7 @@ cmake --build build -j
 ```
 
 GEOS 3.12 or later is needed (coverage simplification). Debian packages
-(`libsam3cl0`, `libsam3cl-dev`, `sam3cl`):
+(`libsam3cl0`, `libsam3cl-dev`, `sam3cl`, `python3-sam3cl`):
 
 ```sh
 dpkg-buildpackage -us -uc -b
@@ -220,6 +248,15 @@ GeoTIFF) is segmented in every output format, with text prompts, and with
 forced profiles and fp16 weights (`SAM3CL_SLOW=1` adds the `cpu` profile on
 a GPU). `SAM3CL_DEVICE` selects the device, `SAM3CL` the binary. They need
 `python3-pytest`, `python3-numpy` and `python3-gdal`.
+
+The Python module has its own tests, with the same rule for the checkpoint:
+
+```sh
+SAM3CL_LIBRARY=build/libsam3cl.so.0 PYTHONPATH=python python3 -m pytest python/tests
+```
+
+The Debian package runs the command tests, the module tests and a C program
+built against `libsam3cl-dev` as autopkgtest, on the CPU through PoCL.
 
 ## Progress
 

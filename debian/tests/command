@@ -1,0 +1,6 @@
+#!/bin/sh
+# Test the installed sam3cl command (tests/sam3cl_test.py).
+# SPDX-License-Identifier: Unlicense
+set -e
+export SAM3CL=sam3cl SAM3CL_DEVICE="${SAM3CL_DEVICE:-pocl}"
+python3 -B -m pytest -q -p no:cacheprovider tests

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Unlicense
+# OpenCL runs on the CPU through PoCL, so the tests need no GPU. The SAM 3
+# checkpoint is gated and not packaged: the segmentation tests run only when
+# SAM3CL_CHECKPOINT names sam3.pt, and are skipped otherwise.
+
+Test-Command: sam3cl --version && sam3cl --list-devices
+Depends: sam3cl, pocl-opencl-icd
+Restrictions: allow-stderr, superficial
+
+Tests: command
+Depends: sam3cl, pocl-opencl-icd, python3-pytest, python3-numpy, python3-gdal
+Restrictions: allow-stderr
+
+Tests: python-module
+Depends: python3-sam3cl, pocl-opencl-icd, python3-pytest, python3-numpy, python3-gdal
+Restrictions: allow-stderr
+
+Test-Command: pkg-config --exists sam3cl && printf '#include <sam3cl.h>\nint main(void){return sam3cl_abi_version()!=SAM3CL_ABI_VERSION;}\n' > "$AUTOPKGTEST_TMP/t.c" && cc -o "$AUTOPKGTEST_TMP/t" "$AUTOPKGTEST_TMP/t.c" $(pkg-config --cflags --libs sam3cl) && "$AUTOPKGTEST_TMP/t"
+Depends: libsam3cl-dev, build-essential, pkgconf
+Restrictions: allow-stderr

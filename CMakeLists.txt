@@ -1,7 +1,7 @@
 # libsam3cl: SAM 3 segmentation with OpenCL, and the sam3cl command.
 # SPDX-License-Identifier: Unlicense
 cmake_minimum_required(VERSION 3.16)
-project(sam3cl VERSION 0.1.0 LANGUAGES C)
+project(sam3cl VERSION 0.2.0 LANGUAGES C)
 
 include(GNUInstallDirs)
 set(SOVERSION 0)
@@ -63,7 +63,20 @@ set_target_properties(sam3cl-cli PROPERTIES OUTPUT_NAME sam3cl)
 
 configure_file(sam3cl.pc.in sam3cl.pc @ONLY)
 
-install(TARGETS sam3cl LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(TARGETS sam3cl EXPORT sam3clTargets
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+include(CMakePackageConfigHelpers)
+set(SAM3CL_CMAKEDIR ${CMAKE_INSTALL_LIBDIR}/cmake/sam3cl)
+install(EXPORT sam3clTargets NAMESPACE sam3cl:: DESTINATION ${SAM3CL_CMAKEDIR})
+configure_package_config_file(cmake/sam3clConfig.cmake.in
+  ${CMAKE_CURRENT_BINARY_DIR}/sam3clConfig.cmake
+  INSTALL_DESTINATION ${SAM3CL_CMAKEDIR})
+write_basic_package_version_file(
+  ${CMAKE_CURRENT_BINARY_DIR}/sam3clConfigVersion.cmake
+  COMPATIBILITY SameMinorVersion)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/sam3clConfig.cmake
+              ${CMAKE_CURRENT_BINARY_DIR}/sam3clConfigVersion.cmake
+        DESTINATION ${SAM3CL_CMAKEDIR})
 install(TARGETS sam3cl-cli RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES include/sam3cl.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/sam3cl.pc
@@ -71,3 +84,4 @@ install(FILES ${CMAKE_CURRENT_BINARY_DIR}/sam3cl.pc
 install(FILES data/bpe_simple_vocab_16e6.txt.gz
         DESTINATION ${CMAKE_INSTALL_DATADIR}/sam3cl)
 install(FILES doc/sam3cl.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1 OPTIONAL)
+install(FILES doc/libsam3cl.3 DESTINATION ${CMAKE_INSTALL_MANDIR}/man3)

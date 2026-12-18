@@ -1,3 +1,16 @@
+sam3cl (0.2.0) unstable; urgency=medium
+
+  * Python 3 module sam3cl (new package python3-sam3cl), through ctypes,
+    with progress and log callbacks.
+  * sam3cl_abi_version() and SAM3CL_ABI_VERSION.
+  * Symbols file for libsam3cl0.
+  * CMake package configuration (find_package(sam3cl), sam3cl::sam3cl).
+  * libsam3cl(3) manual page.
+  * autopkgtest: command, Python module and a C program built against
+    libsam3cl-dev, on the CPU through PoCL.
+
+ -- Yann Chemin <dr.yann.chemin@gmail.com>  Fri, 18 Dec 2026 12:00:00 +0100
+
 sam3cl (0.1.0) unstable; urgency=medium
 
   * Initial release: SAM 3 automatic and text-prompt segmentation on OpenCL

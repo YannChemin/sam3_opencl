@@ -1,3 +1,5 @@
 usr/include/sam3cl.h
 usr/lib/*/libsam3cl.so
 usr/lib/*/pkgconfig/sam3cl.pc
+usr/lib/*/cmake/sam3cl/
+usr/share/man/man3/libsam3cl.3

@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Unlicense
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sam3cl"
+version = "0.2.0"
+description = "Segment Anything Model 3 on OpenCL through libsam3cl, without PyTorch"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Unlicense"
+authors = [{ name = "Yann Chemin" }]
+dependencies = ["numpy"]
+
+[project.urls]
+Homepage = "https://github.com/YannChemin/sam3_opencl"
+
+[tool.setuptools]
+packages = ["sam3cl"]

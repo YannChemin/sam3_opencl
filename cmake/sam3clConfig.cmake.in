@@ -1,0 +1,6 @@
+# CMake package configuration for libsam3cl: find_package(sam3cl) gives the
+# imported target sam3cl::sam3cl.
+# SPDX-License-Identifier: Unlicense
+@PACKAGE_INIT@
+include("${CMAKE_CURRENT_LIST_DIR}/sam3clTargets.cmake")
+check_required_components(sam3cl)

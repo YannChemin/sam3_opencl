@@ -10,9 +10,16 @@ Build-Depends: debhelper-compat (= 13),
                libgeos-dev (>= 3.12),
                libcurl4-gnutls-dev | libcurl-dev,
                zlib1g-dev,
-               pkgconf
-Standards-Version: 4.7.0
+               pkgconf,
+               dh-python,
+               python3-all,
+               python3-numpy
+Standards-Version: 4.7.2
 Rules-Requires-Root: no
+Homepage: https://github.com/YannChemin/sam3_opencl
+Vcs-Git: https://github.com/YannChemin/sam3_opencl.git
+Vcs-Browser: https://github.com/YannChemin/sam3_opencl
+Testsuite: autopkgtest
 
 Package: libsam3cl0
 Section: libs
@@ -44,11 +51,13 @@ Description: Segment Anything Model 3 with OpenCL - development files
  libsam3cl runs Meta's Segment Anything Model 3 (SAM 3) on any OpenCL 1.2
  device and returns masks, cleaned segments and their polygons.
  .
- This package contains the header and the pkg-config file.
+ This package contains the header, the pkg-config file, the CMake package
+ configuration (target sam3cl::sam3cl) and the libsam3cl(3) manual page.
 
 Package: sam3cl
 Section: science
 Architecture: any
+Multi-Arch: foreign
 Depends: ${shlibs:Depends}, ${misc:Depends}
 Description: Segment Anything Model 3 with OpenCL - command-line tool
  sam3cl segments images (any GDAL raster, georeferenced or not) with SAM 3,
@@ -57,3 +66,20 @@ Description: Segment Anything Model 3 with OpenCL - command-line tool
  writes GIS vector files, label rasters and annotated images. The SAM 3
  checkpoint (gated on Hugging Face) is not included; sam3cl downloads it
  with the user's access token.
+
+Package: python3-sam3cl
+Section: python
+Architecture: all
+Depends: libsam3cl0 (>= ${source:Version}), libsam3cl0 (<< ${source:Version}.1~),
+         python3-numpy, ${python3:Depends}, ${misc:Depends}
+Suggests: python3-gdal
+Description: Segment Anything Model 3 with OpenCL - Python module
+ libsam3cl runs Meta's Segment Anything Model 3 (SAM 3) on any OpenCL 1.2
+ device and returns masks, cleaned segments and their polygons.
+ .
+ This package contains the Python 3 module sam3cl, which calls the library
+ through ctypes: no PyTorch is needed. It segments image files (any GDAL
+ raster, georeferencing kept) or numpy arrays, automatically or from text
+ prompts, and returns Python objects and numpy arrays, or JSON, GeoJSON,
+ CSV, GIS vector files, label rasters and annotated images. The SAM 3
+ checkpoint is not included.

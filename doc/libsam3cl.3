@@ -1,0 +1,91 @@
+.\" SPDX-License-Identifier: Unlicense
+.TH LIBSAM3CL 3 "December 2026" "sam3cl 0.2.0" "Library Functions"
+.SH NAME
+libsam3cl \- Segment Anything Model 3 on OpenCL devices
+.SH SYNOPSIS
+.nf
+.B #include <sam3cl.h>
+.PP
+.B sam3cl_ctx *sam3cl_ctx_create(const sam3cl_ctx_options *o, char *err, size_t errlen);
+.B int sam3cl_find_checkpoint(sam3cl_ctx *ctx, const char *dir, int download,
+.B "                           char *path, size_t pathlen, char *err, size_t errlen);"
+.B sam3cl_model *sam3cl_model_load(sam3cl_ctx *ctx, const char *checkpoint,
+.B "                                const sam3cl_model_options *o, char *err, size_t errlen);"
+.B int sam3cl_image_read(const char *path, const sam3cl_read_options *o,
+.B "                      sam3cl_image *img, sam3cl_geo *geo, char *err, size_t errlen);"
+.B sam3cl_result *sam3cl_predict(sam3cl_model *m, const sam3cl_image *img,
+.B "                              const sam3cl_params *p, char *err, size_t errlen);"
+.B int sam3cl_write_vector(const char *path, const sam3cl_model *m, const sam3cl_result *r,
+.B "                        const sam3cl_geo *geo, const sam3cl_write_options *o,"
+.B "                        char *err, size_t errlen);"
+.PP
+Compile and link with \fIpkg-config --cflags --libs sam3cl\fR, or in CMake
+with \fBfind_package(sam3cl)\fR and the target \fBsam3cl::sam3cl\fR.
+.fi
+.SH DESCRIPTION
+.B libsam3cl
+runs Meta's Segment Anything Model 3 on any OpenCL 1.2 device, reading the
+original \fIsam3.pt\fR checkpoint. Without text prompts a model segments
+everything from a grid of point prompts; with prompts (short English noun
+phrases) it finds every instance of each. A result holds the overlapping
+masks, a cleaned non-overlapping partition into segments, their label image
+and their polygons.
+.PP
+The context options select the device, the profile (\fBcpu\fR, \fBigpu\fR,
+\fBdgpu\fR, \fBegpu\fR or automatic), FP16 weight storage, and the
+\fIprogress\fR and \fIlog\fR callbacks. Functions that can fail take a
+buffer \fIerr\fR of \fIerrlen\fR bytes for the message and return NULL or a
+non-zero value; the library never exits the process.
+.PP
+.BR sam3cl_find_checkpoint ()
+looks in \fI~/models/sam/sam3\fR (or \fI$SAM_MODELS_DIR/sam3\fR); it
+downloads only when \fIdownload\fR is set.
+.BR sam3cl_abi_version ()
+returns the binary interface version (\fBSAM3CL_ABI_VERSION\fR, equal to the
+library SOVERSION). The header documents every function and structure.
+.SH EXAMPLE
+.nf
+#include <stdio.h>
+#include <sam3cl.h>
+
+int main(int argc, char **argv)
+{
+    char err[512], ckpt[4096];
+    sam3cl_read_options ro;
+    sam3cl_params p;
+    sam3cl_write_options wo;
+    sam3cl_image img;
+    sam3cl_geo geo;
+
+    sam3cl_ctx *ctx = sam3cl_ctx_create(NULL, err, sizeof(err));
+    if (!ctx || sam3cl_find_checkpoint(ctx, NULL, 0, ckpt, sizeof(ckpt),
+                                       err, sizeof(err)))
+        { fprintf(stderr, "%s\\n", err); return 1; }
+    sam3cl_model *m = sam3cl_model_load(ctx, ckpt, NULL, err, sizeof(err));
+    sam3cl_read_options_default(&ro);
+    if (!m || sam3cl_image_read(argv[1], &ro, &img, &geo, err, sizeof(err)))
+        { fprintf(stderr, "%s\\n", err); return 1; }
+    sam3cl_params_default(&p);
+    sam3cl_result *r = sam3cl_predict(m, &img, &p, err, sizeof(err));
+    sam3cl_write_options_default(&wo);
+    if (r)
+        sam3cl_write_vector(argv[2], m, r, &geo, &wo, err, sizeof(err));
+    sam3cl_result_free(r);
+    sam3cl_image_free(&img);
+    sam3cl_geo_free(&geo);
+    sam3cl_model_free(m);
+    sam3cl_ctx_destroy(ctx);
+    return r ? 0 : 1;
+}
+.fi
+.SH ENVIRONMENT
+.TP
+.B SAM3CL_DEVICE
+OpenCL device used when the context options name none.
+.TP
+.B SAM_MODELS_DIR
+Parent of the \fIsam3\fR weights folder.
+.SH SEE ALSO
+.BR sam3cl (1)
+.PP
+The Python module \fBsam3cl\fR (package python3\-sam3cl) wraps this library.

@@ -34,6 +34,11 @@ const char *sam3cl_version(void)
     return SAM3CL_VERSION;
 }
 
+int sam3cl_abi_version(void)
+{
+    return SAM3CL_ABI_VERSION;
+}
+
 /* ------------------------------------------------------------------------
  * Device context. */
 
