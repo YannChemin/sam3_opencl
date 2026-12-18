@@ -15,6 +15,10 @@ Tests: python-module
 Depends: python3-sam3cl, pocl-opencl-icd, python3-pytest, python3-numpy, python3-gdal
 Restrictions: allow-stderr
 
-Test-Command: pkg-config --exists sam3cl && printf '#include <sam3cl.h>\nint main(void){return sam3cl_abi_version()!=SAM3CL_ABI_VERSION;}\n' > "$AUTOPKGTEST_TMP/t.c" && cc -o "$AUTOPKGTEST_TMP/t" "$AUTOPKGTEST_TMP/t.c" $(pkg-config --cflags --libs sam3cl) && "$AUTOPKGTEST_TMP/t"
+Tests: c-program
 Depends: libsam3cl-dev, build-essential, pkgconf
+Restrictions: allow-stderr
+
+Tests: cmake-program
+Depends: libsam3cl-dev, build-essential, cmake
 Restrictions: allow-stderr
